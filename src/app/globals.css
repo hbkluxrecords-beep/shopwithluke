@@ -1,0 +1,410 @@
+@import "tailwindcss";
+
+/*
+ * Shop With Luke design tokens
+ * ----------------------------
+ * The page is a dark set. The only colour comes from the videos: each
+ * player and the hero sample the playing footage into --ambient and light
+ * the area around them. Everything else stays matte.
+ *
+ * Duvetyne  #0c0b0a  page (the matte black cloth used on film sets)
+ * Flag      #161412  recessed surfaces, empty frames
+ * Grip      #2b2824  hairlines
+ * Smoke     #827b71  tertiary text, disabled controls
+ * Scrim     #a39c91  secondary text
+ * Bounce    #f1eadf  primary text and actions (warm white, like a bounce card)
+ */
+
+@property --ambient {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #4a443c;
+}
+
+@theme {
+  --color-*: initial;
+  --color-duvetyne: #0c0b0a;
+  --color-flag: #161412;
+  --color-grip: #2b2824;
+  --color-smoke: #827b71;
+  --color-scrim: #a39c91;
+  --color-bounce: #f1eadf;
+
+  --font-*: initial;
+  --font-sans: var(--font-archivo), "Arial Narrow", Arial, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
+
+  /* Type scale (px): 13, 15, 18, 21, 28, 36 + fluid display sizes below */
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.4;
+  --text-ui: 0.9375rem;
+  --text-ui--line-height: 1.45;
+  --text-read: 1.125rem;
+  --text-read--line-height: 1.6;
+  --text-lede: 1.3125rem;
+  --text-lede--line-height: 1.5;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.05;
+  --text-figure: 2.25rem;
+  --text-figure--line-height: 1;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-film: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --breakpoint-xs: 30rem;
+}
+
+/* Width axis of Archivo. Weight still comes from font-weight. */
+@utility condensed {
+  font-variation-settings: "wdth" 64;
+}
+@utility semicondensed {
+  font-variation-settings: "wdth" 82;
+}
+
+/* Fluid display sizes */
+@utility type-hero {
+  font-variation-settings: "wdth" 62;
+  font-weight: 780;
+  line-height: 0.86;
+  letter-spacing: -0.012em;
+}
+@utility type-section {
+  font-variation-settings: "wdth" 64;
+  font-weight: 760;
+  font-size: clamp(2.75rem, 1.55rem + 4.9vw, 6rem);
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+@utility type-figure {
+  font-variation-settings: "wdth" 64;
+  font-weight: 700;
+  font-size: clamp(3.25rem, 1.6rem + 6.6vw, 7.5rem);
+  line-height: 0.88;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+@utility frame-shell {
+  /* The rectangle a video sits in. Square corners on purpose. */
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-flag);
+  box-shadow: 0 0 0 1px rgb(241 234 223 / 0.07);
+}
+
+@layer base {
+  html {
+    background-color: var(--color-duvetyne);
+    color: var(--color-bounce);
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5.5rem;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: "kern";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  ::selection {
+    background-color: var(--color-bounce);
+    color: var(--color-duvetyne);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-bounce);
+    outline-offset: 3px;
+  }
+
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  dialog::backdrop {
+    background-color: rgb(6 5 4 / 0.9);
+  }
+
+  /* iOS Low Power Mode draws its own play glyph over blocked autoplay. */
+  video::-webkit-media-controls-start-playback-button {
+    display: none !important;
+    -webkit-appearance: none;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+/* Light that takes its colour from the footage. */
+[data-ambient] {
+  transition: --ambient 1.4s linear;
+}
+
+.ambient-glow {
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--ambient) 62%, transparent) 0%,
+    color-mix(in oklab, var(--ambient) 22%, transparent) 45%,
+    transparent 100%
+  );
+}
+
+/* Film grain over everything. Static, so it costs nothing after first paint. */
+.grain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* First-visit intro: a frame snaps into focus while fonts load, then lifts. */
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1.25rem;
+  background-color: var(--color-duvetyne);
+  pointer-events: none;
+  transition:
+    opacity 0.55s var(--ease-out),
+    visibility 0s linear 0.55s;
+}
+html[data-ready] .loader {
+  opacity: 0;
+  visibility: hidden;
+}
+html[data-seen] .loader {
+  display: none;
+}
+.loader-frame {
+  position: relative;
+  width: 2.75rem;
+  aspect-ratio: 9 / 16;
+}
+.loader-frame::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  background: radial-gradient(closest-side, rgb(241 234 223 / 0.5), transparent);
+  animation: loader-light 0.9s var(--ease-out) 0.25s both;
+}
+.loader-frame i {
+  position: absolute;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 0 solid var(--color-bounce);
+  animation: loader-corner 0.6s var(--ease-out) both;
+}
+.loader-frame i:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-top-width: 1.5px;
+  border-left-width: 1.5px;
+  --from: -0.6rem, -0.6rem;
+}
+.loader-frame i:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-top-width: 1.5px;
+  border-right-width: 1.5px;
+  --from: 0.6rem, -0.6rem;
+}
+.loader-frame i:nth-child(3) {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 1.5px;
+  border-left-width: 1.5px;
+  --from: -0.6rem, 0.6rem;
+}
+.loader-frame i:nth-child(4) {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 1.5px;
+  border-right-width: 1.5px;
+  --from: 0.6rem, 0.6rem;
+}
+.loader-name {
+  font-size: var(--text-label);
+  letter-spacing: 0.02em;
+  color: var(--color-scrim);
+  animation: loader-fade 0.6s var(--ease-out) 0.15s both;
+}
+@keyframes loader-corner {
+  from {
+    transform: translate(var(--from));
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes loader-light {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes loader-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Range input used as a video scrubber */
+.scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1.75rem;
+  background: transparent;
+  cursor: pointer;
+  --progress: 0%;
+}
+.scrubber::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(
+    to right,
+    var(--color-bounce) var(--progress),
+    rgb(241 234 223 / 0.28) var(--progress)
+  );
+}
+.scrubber::-moz-range-track {
+  height: 2px;
+  background: rgb(241 234 223 / 0.28);
+}
+.scrubber::-moz-range-progress {
+  height: 2px;
+  background: var(--color-bounce);
+}
+.scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--color-bounce);
+  border: 0;
+}
+.scrubber::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--color-bounce);
+  border: 0;
+}
+.scrubber:focus-visible {
+  outline-offset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .loader {
+    display: none;
+  }
+}
+
+/*
+ * Hero: the sentence hinges on the showreel.
+ * Phone:   "I turn / products" over "into / content / worth / watching." beside the reel.
+ * Desktop: "I turn / products" | reel | "into / content / worth / watching."
+ * Headline size follows the width of its column (30cqi fits "watching.").
+ */
+.hero-grid {
+  --reel-w: 47%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--reel-w);
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "a reel"
+    "b reel"
+    "intro intro";
+  column-gap: clamp(0.875rem, 3vw, 1.75rem);
+}
+.hero-line {
+  container-type: inline-size;
+}
+.hero-line > p {
+  font-size: min(30cqi, 9.5rem);
+}
+.hero-a {
+  grid-area: a;
+  align-self: start;
+}
+.hero-b {
+  grid-area: b;
+  align-self: end;
+  /* Line the last baseline up with the bottom of the frame, not the caption. */
+  margin-bottom: 4.6rem;
+}
+.hero-reel {
+  grid-area: reel;
+  align-self: start;
+}
+.hero-intro {
+  grid-area: intro;
+  margin-top: 2.25rem;
+}
+
+@media (min-width: 64rem) {
+  .hero-grid {
+    --reel-h: clamp(28rem, calc(100svh - 12.5rem), 46rem);
+    --reel-w: calc(var(--reel-h) * 9 / 16);
+    grid-template-columns: minmax(0, 1fr) var(--reel-w) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "a reel b"
+      "intro reel b";
+    column-gap: clamp(1.5rem, 3.2vw, 3.5rem);
+  }
+  .hero-a {
+    text-align: right;
+  }
+  .hero-b {
+    margin-bottom: 5rem;
+  }
+  .hero-intro {
+    align-self: end;
+    justify-self: end;
+    width: min(100%, 24rem);
+    margin-top: 0;
+    margin-bottom: 5rem;
+  }
+}
