@@ -5,29 +5,49 @@ import type { Figure } from "@/content/types";
 import { formatFigure, formatNumber } from "@/lib/format";
 import { usePrefersReducedMotion } from "@/components/media/environment";
 
-const DURATION_MS = 1500;
+const DURATION_MS = 1600;
 
 /**
- * Counts up to a figure the first time it scrolls into view.
- * The final value is rendered on the server (search engines and screen
- * readers always get the real number) and reserves its width, so the
- * animation never shifts the layout. Reduced motion shows the number as is.
+ * Counts up to a figure the first time it scrolls into view, then calls onDone.
+ * The final value is rendered on the server (search engines and screen readers
+ * always get the real number) and reserves its width, so nothing shifts.
  */
 export function Counter({
   figure,
   className = "",
+  onDone,
 }: {
   figure: Pick<Figure, "value" | "format" | "suffix">;
   className?: string;
+  onDone?: () => void;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
+  const doneRef = useRef(onDone);
   const reducedMotion = usePrefersReducedMotion();
   const final = formatFigure(figure);
   const { value, format, suffix = "" } = figure;
 
   useEffect(() => {
+    doneRef.current = onDone;
+  }, [onDone]);
+
+  useEffect(() => {
     const element = ref.current;
-    if (!element || reducedMotion) return;
+    if (!element) return;
+    const finish = () => {
+      element.textContent = `${formatNumber(value, format)}${suffix}`;
+      doneRef.current?.();
+    };
+    if (reducedMotion) {
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) {
+          observer.disconnect();
+          finish();
+        }
+      });
+      observer.observe(element);
+      return () => observer.disconnect();
+    }
 
     const render = (current: number) => {
       const rounded = format === "currency" ? Math.round(current * 100) / 100 : Math.round(current);
@@ -41,19 +61,16 @@ export function Counter({
       const start = performance.now();
       const step = (now: number) => {
         const t = Math.min(1, (now - start) / DURATION_MS);
-        const eased = 1 - Math.pow(1 - t, 4);
+        // Fast start, long settle: feels like a scoreboard locking in.
+        const eased = 1 - Math.pow(1 - t, 5);
         render(value * eased);
         if (t < 1) frame = requestAnimationFrame(step);
-        else element.textContent = `${formatNumber(value, format)}${suffix}`;
+        else finish();
       };
       frame = requestAnimationFrame(step);
     };
 
-    // Only animate figures that haven't been seen yet.
-    const rect = element.getBoundingClientRect();
-    if (rect.top < window.innerHeight * 0.9 && rect.bottom > 0) return;
     render(0);
-
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && !started) {
@@ -61,7 +78,7 @@ export function Counter({
           run();
         }
       },
-      { threshold: 0.5 },
+      { threshold: 0.6 },
     );
     observer.observe(element);
     return () => {

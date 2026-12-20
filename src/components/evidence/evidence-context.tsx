@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
   createContext,
   use,
@@ -11,8 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ChevronIcon, CloseIcon } from "@/components/icons";
-import { PlaceholderFrame } from "@/components/media/placeholder-frame";
+import { ChevronIcon, CloseIcon, ReceiptIcon } from "@/components/icons";
 
 /** An analytics screenshot, already checked for redaction and approval. */
 export interface EvidenceShot {
@@ -29,6 +27,7 @@ export interface EvidenceShot {
 interface EvidenceContextValue {
   shots: EvidenceShot[];
   open: (id: string) => void;
+  find: (id?: string) => EvidenceShot | undefined;
 }
 
 const EvidenceContext = createContext<EvidenceContextValue | null>(null);
@@ -39,7 +38,7 @@ export function useEvidence(): EvidenceContextValue {
   return context;
 }
 
-/** Holds the one screenshot viewer for the page. Any section can open it. */
+/** One full-size screenshot viewer for the page. Any section can open it. */
 export function EvidenceProvider({
   shots,
   note,
@@ -62,14 +61,16 @@ export function EvidenceProvider({
     [shots],
   );
 
+  const find = useCallback((id?: string) => shots.find((shot) => shot.id === id), [shots]);
+
   const close = useCallback(() => {
     setOpenIndex(null);
     const target = returnFocus.current;
     returnFocus.current = null;
-    if (target) requestAnimationFrame(() => target.focus());
+    if (target) requestAnimationFrame(() => target.focus({ preventScroll: true }));
   }, []);
 
-  const value = useMemo(() => ({ shots, open }), [shots, open]);
+  const value = useMemo(() => ({ shots, open, find }), [shots, open, find]);
 
   return (
     <EvidenceContext value={value}>
@@ -116,7 +117,7 @@ function EvidenceViewer({
     <dialog
       ref={dialogRef}
       aria-labelledby="evidence-title"
-      className="m-auto max-h-[94svh] w-[min(94vw,60rem)] overflow-y-auto border border-grip bg-duvetyne p-0 text-bounce"
+      className="fixed inset-0 m-0 h-dvh w-screen overflow-y-auto bg-set/95 p-0 text-ivory backdrop:bg-black/90"
       onClose={onClose}
       onClick={(event) => {
         if (event.target === event.currentTarget) dialogRef.current?.close();
@@ -127,73 +128,62 @@ function EvidenceViewer({
       }}
     >
       {shot ? (
-        <div className="grid gap-6 p-4 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10 md:p-8">
-          <div className="relative mx-auto w-full max-w-[22rem]">
+        <div className="mx-auto grid min-h-full max-w-5xl content-center gap-6 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12 md:px-10">
+          <div className="flex items-center justify-between md:col-span-2">
+            <p className="flex items-center gap-2 text-label text-ash tabular-nums">
+              <ReceiptIcon width={16} height={16} className="text-signal" /> Receipt {index! + 1} of{" "}
+              {shots.length}
+            </p>
+            <button
+              type="button"
+              onClick={() => dialogRef.current?.close()}
+              className="glass flex size-11 items-center justify-center rounded-full"
+              aria-label="Close screenshot viewer"
+              autoFocus
+            >
+              <CloseIcon />
+            </button>
+          </div>
+          <div className="relative mx-auto w-full max-w-[20rem] md:max-w-[24rem]">
             {shot.src ? (
-              shot.width && shot.height ? (
-                <Image
-                  src={shot.src}
-                  alt={`${shot.title}. ${shot.caption}`}
-                  width={shot.width}
-                  height={shot.height}
-                  sizes="(min-width: 768px) 22rem, 90vw"
-                  className="h-auto max-h-[78svh] w-full object-contain"
-                />
-              ) : (
-                <div className="relative aspect-[9/19.5] w-full">
-                  <Image
-                    src={shot.src}
-                    alt={`${shot.title}. ${shot.caption}`}
-                    fill
-                    sizes="(min-width: 768px) 22rem, 90vw"
-                    className="object-contain"
-                  />
-                </div>
-              )
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={shot.src}
+                alt={`${shot.title}. ${shot.caption}`}
+                width={shot.width}
+                height={shot.height}
+                className="h-auto max-h-[72svh] w-full object-contain ring-1 ring-ivory/10"
+                style={{ touchAction: "pinch-zoom" }}
+              />
             ) : (
-              <div className="frame-shell aspect-[9/19.5] w-full">
-                <PlaceholderFrame kind="Analytics screenshot" reason={shot.placeholderReason} />
+              <div className="flex aspect-[9/19.5] w-full flex-col items-center justify-center gap-2 border border-dashed border-ivory/20 bg-lift p-6 text-center">
+                <ReceiptIcon width={28} height={28} className="text-ash" />
+                <p className="text-ui text-ivory">Screenshot coming soon</p>
+                <p className="text-label text-ash">{shot.placeholderReason}</p>
               </div>
             )}
           </div>
-
-          <div className="flex flex-col">
-            <div className="flex items-start justify-between gap-4">
-              <p className="text-label text-scrim tabular-nums">
-                Screenshot {index! + 1} of {shots.length}
-              </p>
-              <button
-                type="button"
-                onClick={() => dialogRef.current?.close()}
-                className="-mr-2 -mt-2 flex size-10 items-center justify-center text-bounce hover:text-white"
-                aria-label="Close screenshot viewer"
-                autoFocus
-              >
-                <CloseIcon />
-              </button>
-            </div>
-            <h2 id="evidence-title" className="condensed mt-4 text-title font-[720] text-bounce">
+          <div className="flex flex-col md:justify-center">
+            <h2 id="evidence-title" className="type-poster text-[2.25rem]">
               {shot.title}
             </h2>
-            <p className="mt-3 font-serif text-read text-bounce/85">{shot.caption}</p>
-            <p className="mt-4 font-serif text-ui italic text-scrim">{note}</p>
+            <p className="mt-3 font-serif text-read text-ivory/85">{shot.caption}</p>
+            <p className="mt-4 font-serif text-label italic text-ash">{note}</p>
             {shots.length > 1 ? (
-              <div className="mt-auto flex gap-2 pt-8">
+              <div className="mt-8 flex gap-2">
                 <button
                   type="button"
                   onClick={() => onNavigate(-1)}
-                  className="flex h-11 items-center gap-2 border border-bounce/30 px-4 text-ui text-bounce hover:border-bounce"
+                  className="glass flex h-12 flex-1 items-center justify-center gap-2 text-ui md:flex-none md:px-5"
                 >
-                  <ChevronIcon className="rotate-180" width={16} height={16} />
-                  Previous
+                  <ChevronIcon className="rotate-180" width={16} height={16} /> Previous
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate(1)}
-                  className="flex h-11 items-center gap-2 border border-bounce/30 px-4 text-ui text-bounce hover:border-bounce"
+                  className="glass flex h-12 flex-1 items-center justify-center gap-2 text-ui md:flex-none md:px-5"
                 >
-                  Next
-                  <ChevronIcon width={16} height={16} />
+                  Next <ChevronIcon width={16} height={16} />
                 </button>
               </div>
             ) : null}
@@ -201,19 +191,5 @@ function EvidenceViewer({
         </div>
       ) : null}
     </dialog>
-  );
-}
-
-/** Opens the screenshot behind a figure. */
-export function EvidenceButton({ id, children }: { id: string; children: ReactNode }) {
-  const { open } = useEvidence();
-  return (
-    <button
-      type="button"
-      onClick={() => open(id)}
-      className="text-ui text-bounce underline decoration-bounce/35 underline-offset-[5px] transition-colors hover:decoration-bounce"
-    >
-      {children}
-    </button>
   );
 }

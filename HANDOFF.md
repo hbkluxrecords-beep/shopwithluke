@@ -1,99 +1,73 @@
-# Handoff: frontend → infrastructure
+# Handoff: redesign branch → Astra
 
-**From:** Claude (frontend build) · **To:** Astra / ChatGPT (infrastructure, database, deployment, security) · **For:** Luciano, Shop With Luke
+**From:** Claude (frontend) · **To:** Astra (infrastructure, media integration, security, deployment) · **For:** Luciano, Shop With Luke
 
-The frontend is finished and pushed to `main`. It builds cleanly, lints clean and type-checks. Nothing has been deployed, and no external service has been configured.
+Branch: **`redesign`** (from `main`). Nothing deployed, no Supabase, production untouched. Lint, typecheck and production build pass.
 
 ---
 
-## 1. What was built
+## 1. iPhone video failures: diagnosis
 
-One-page creator portfolio and media kit, in the brief's order:
+I couldn't see your deployment (it's behind Vercel login) or test on a real iPhone. Here's what Luke's screenshots show, and how to confirm the cause in minutes.
 
-1. **Hero:** the headline "I turn products into content worth watching." is split around a 9:16 showreel ("I turn products | reel | into content worth watching."). The reel autoplays muted, dissolves between clips, has optional sound and clip-jump controls, and pauses off-screen. Includes name, @hbk_lux, intro, and the *Watch my work* and *Work with me* buttons.
-2. **Results on the record:** animated counters for every documented figure in the brief. The current account size (20,000+ followers) is separated from past results. Every figure carries a provenance note, and each historical one links to its analytics screenshot. There's also an expandable screenshot gallery with a viewer.
-3. **Selected work:** a filterable 9:16 gallery with custom controls (play/pause, scrub, time, sound, fullscreen). It has hover previews on desktop, plays with sound when the visitor presses play, and only one video plays at a time (starting one pauses the other). The visitor's mute choice carries over between videos. GameSir, the smartphone tutorial and the pet feeder are featured large. The candy videos sit last.
-4. **Case study:** Sour Slaps. Shows $1,357.97 GMV and 199 items sold as product-level totals, explicitly not attributed to one video, plus the four-step comment → reply → demo → entertainment loop.
-5. **Services:** the brief's ten services in three groups, no pricing, *Request a quote*. Clicking a service preselects the matching collaboration type in the form.
-6. **About:** first-person copy with no personal or private details, a fact list and a portrait slot.
-7. **Contact:** the full inquiry form, direct TikTok and email links, and an honest failure state.
+**Evidence from the screenshots**
+- The **poster images fail too**, not just the videos. The frames are black, and Safari's broken-image "?" icon shows behind "This video didn't load".
+- The hero reel had skipped from clip 1 to "Kids smartphone MP3 tutorial". The old reel skipped a clip when it errored.
 
-Signature design idea: **the only colour on the page comes from the videos.** The playing video is sampled into a CSS variable (`--ambient`) that lights its surroundings. Everything else is near-black, warm white, hairlines and square corners.
+When the JPG posters fail as well as the MP4s, the files most likely **aren't reaching the phone at all**. That points to hosting or paths, not codecs.
 
-## 2. Constraints honoured
+**Most likely causes, in order**
+1. **The files aren't really in the deployment.** They were added to a git-ignored folder (`media/originals/`, or `public/media/**/_test/`), committed as **Git LFS pointers** (Vercel serves the 130-byte pointer unless Git LFS is enabled under Project → Settings → Git), or the path's letter case differs from the file name (macOS doesn't care, Vercel does).
+2. **Vercel Deployment Protection on the preview URL.** Safari shows the page (it has the login cookie), but media requests and the old `/_next/image` poster optimiser can get 401s or login redirects. Test on a URL without protection: the production domain, protection disabled for previews, or a bypass token.
+3. **Encoding.** iPhone exports are often HEVC 10-bit HDR. Converted to **H.264 High 10**, or kept as **HEVC tagged `hev1`**, they won't play in Safari.
 
-- New repo `shopwithluke`. No other repo or project touched (Plinks untouched).
-- **No Supabase, no Vercel deployment, no domain, no external services configured.**
-- No paid dependencies. Runtime deps are `next`, `react`, `react-dom` and `motion` only. Fonts are self-hosted (OFL).
-- **No invented numbers, testimonials, brand endorsements, conversion rates or averages.** Only the brief's figures, each with its context.
-- The contact form **never fakes success**.
-- No private analytics or unlicensed media published. Every media slot is a labelled placeholder until Luciano adds and approves a file. Raw files live in git-ignored `media/`.
-- Neuro Mints audio is withheld (`audioCleared: false`) until rights are confirmed.
-- Search engines are blocked (`noindex` + `robots.txt` disallow) until `NEXT_PUBLIC_ALLOW_INDEXING=true`.
+**How to confirm (about 5 minutes)**
+```bash
+npm run media:check                                   # local files: codec, 10-bit, hev1, fast start, LFS, letter case
+VERCEL_AUTOMATION_BYPASS_SECRET=… npm run media:check -- --url https://<deployment>   # live files: expects 206, video/mp4, matching size, no redirect
+```
+Then on the iPhone, open the deployment with **`?debug=media`**. For each video, tap **Test file** and **Try play**, then **Copy report** and send it over. The error code tells you which cause it is: `NETWORK`/401/404 means hosting or path, `SRC_NOT_SUPPORTED`/`DECODE` means encoding.
 
-## 3. Your integration points
+**Hosting requirements**
+- MP4, **H.264 High (level ≤ 4.2), 8-bit yuv420p, AAC, fast start**. `npm run media` produces exactly this. HEVC only as an extra `sources` entry, tagged `hvc1`.
+- Answers `Range` requests with **206**, `Accept-Ranges: bytes`, `Content-Type: video/mp4`, and **no login redirect** for media URLs.
+- If videos move to external storage (Vercel Blob, Supabase Storage, R2): public read, Range support, CORS allowing `GET` + `Range` and exposing `Content-Range`, `Accept-Ranges`, `Content-Length`. Then add `crossOrigin` only if you also send CORS headers, and the footage light keeps working either way.
+- Lowercase hyphenated file names. Keep each file under about 20 MB. Silent previews (made by `npm run media`) for the hero and gallery keep cellular use low.
 
-### Contact form → backend (main task)
+**What changed in the player (all tested in headless Chrome, not yet on a real iPhone)**
+- Poster-first rendering: designed art, then the poster (plain `<img>`, no optimiser), then the video, which only shows once frames are actually playing. No black boxes.
+- `playsinline` + `webkit-playsinline`, `defaultMuted`, and the Low Power Mode play glyph is hidden behind the site's own tap-to-play.
+- Every `play()` promise is handled: sound refused leads to a muted retry, autoplay refused shows tap-to-play, and errors are classified with a readable message.
+- Start timeout and frozen-frame watchdogs, with **Try again**, **Use the built-in player** (native controls) and **Open the video file**.
+- The film viewer uses one persistent `<video>` in a `<dialog>` and calls `play()` inside the tap (iPhone's rule for sound). Only one audible video at a time.
 
-`POST /api/inquiry` (`src/app/api/inquiry/route.ts`) validates input and hands it to a transport. **Right now there is no transport, so it returns `503 { code: "not_configured" }`** and the UI offers email/copy/TikTok fallbacks.
+**Don't call it fixed until it's tested on Luke's iPhone 15 with real files** (his instruction, and mine).
 
-Two ways to connect it (full contract in README, "Contact form integration"):
+## 2. Merging your media config into this branch
 
-- **Webhook, no code:** set `INQUIRY_WEBHOOK_URL` (+ optional `INQUIRY_WEBHOOK_SECRET`, sent as `Authorization: Bearer …`). Payload: `{ type: "collaboration_inquiry", version: 1, receivedAt, referer, inquiry: {...} }`. Any 2xx = delivered.
-- **Custom transport:** implement `InquiryTransport` (`src/lib/inquiry/types.ts`) and return it from `getInquiryTransport()` (`src/lib/inquiry/transport.ts`). Return `{ ok: true }` only after a durable write or delivery.
+Content ids are unchanged, so your media drops straight in. In `src/content/site.config.ts` on `redesign`:
 
-A suggested Supabase table is in the README. If you use it, insert server-side with the service role only, enable RLS and allow no public inserts.
+1. For each of the six featured projects (`gamesir-g7-pro-vs-supernova`, `kids-smartphone-mp3-tutorial`, `automatic-pet-feeder`, `long-distance-touch-bracelets`, `standing-mirror`, `bella-vita`), copy your `video: { src, poster, previewSrc?, approved }` object over the empty one.
+2. For each `analytics` entry, copy `src`, `width`, `height`, `redacted`, `approved`.
+3. Copy `contact.email`.
+4. If you changed the contact transport, re-apply it in `src/lib/inquiry/transport.ts`. The API contract hasn't changed.
 
-Please also add:
-- **Rate limiting** on `/api/inquiry`. The route doesn't do it (serverless memory isn't reliable). If you return 429 with `{ ok: false, code: "rate_limited" }`, the form already explains it.
-- **A notification to Luciano** for each inquiry (email or similar).
-- **A short privacy note** near the form once you know where data is stored (copy goes in `src/components/sections/inquiry-form.tsx` or the config).
+Don't copy the rest of the old config over this one. The redesign adds `hero.headlineLines`, `hero.statement`, per-project `tagline`, new categories (`tech`, `pets`, `home`, `style`), service `exampleProjectId`, and `about.modes`. Then run `npm run media:check` and `npm run build`.
 
-### Environment variables
+## 3. Still to do on your side
+- [ ] Media merge (above), then the iPhone test with `?debug=media`
+- [ ] Rate limiting on `/api/inquiry` (return 429 `{ok:false, code:"rate_limited"}`), a notification to Luke per inquiry, and a short privacy note once storage is known
+- [ ] Preview deployment for Luke's approval. Keep `NEXT_PUBLIC_ALLOW_INDEXING=false` until he approves
+- [ ] Security headers / CSP (one JSON-LD inline script on the page)
 
-`.env.example` documents all four: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_ALLOW_INDEXING` (keep `false` until Luciano approves), `INQUIRY_WEBHOOK_URL`, `INQUIRY_WEBHOOK_SECRET`.
-
-### Deployment notes
-
-- Standard Next.js on Vercel (framework preset Next.js, `npm run build`). Node ≥ 20.11.
-- `next.config.ts` has `cacheComponents` and `partialPrefetching` on (create-next-app 16.5 defaults). The home page, OG image, robots and sitemap are fully static. Only `/api/inquiry` is dynamic.
-- Images use `next/image` (AVIF/WebP), within Vercel's free image optimisation limits.
-- Videos are plain files in `public/media/videos`. If the total gets large, move them to object storage or a CDN. Remote video files need CORS headers for the ambient-light sampling to work (otherwise it falls back to each project's static colour, so nothing breaks), and remote posters need `images.remotePatterns`.
-- **Deploy a preview for Luciano's approval first. Don't make it public until he approves** (his instruction).
-- Suggested security headers: CSP, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`. The page has one inline script (first-visit intro) and one JSON-LD block, so a strict CSP needs a nonce or hash for those.
-
-## 4. Content still needed from Luciano
-
-All edits go in `src/content/site.config.ts` (see the README for the media workflow and `npm run media`):
-
-- [ ] Project videos, run through `npm run media`, then `approved: true`
-- [ ] Four redacted analytics screenshots, then `redacted: true` and `approved: true`
-- [ ] Business email (`contact.email`). Until then the site shows an email placeholder and hides "Send by email".
-- [ ] TikTok Shop reporting-period dates (optional)
-- [ ] Portrait (optional)
-- [ ] Review the drafted project descriptions and About copy. They're written from the brief and make no claims beyond it, but he should confirm they match how he actually made each video.
-- [ ] Neuro Mints music rights (until then, publish an audio-stripped file with `--strip-audio`)
-- [ ] TONOR TC310 footage (then set `hidden: false`)
-
-## 5. What was verified
-
-- `npm run build`, `npm run lint` and `npm run typecheck` pass.
-- Tested in headless Chrome at **1440×900** and **390×844** (iPhone size, touch emulation), both with the placeholders and with temporary test clips that were then removed:
-  - Showreel: autoplays, dissolves between clips, preloads the next clip, clip-jump buttons work (also mid-preload), sound toggle works, pauses off-screen, ambient light follows each clip's colour.
-  - Gallery: hover preview (muted loop), press play → sound on, starting a second video pauses the first, the mute choice carries over, the Neuro Mints sound button is disabled and the video stays muted, filters animate and reflow.
-  - Screenshot viewer: opens from any figure, arrow keys move between screenshots, Escape closes it and focus returns to the button.
-  - Form: field errors with focus on the first one, the "Paid UGC" preselect from Services, and the `not_configured` fallback (mailto prefilled correctly).
-  - Reduced motion: no intro, no count-up, the showreel waits for a tap. No horizontal overflow on mobile.
-- **Not tested on a physical iPhone in Safari** (no device available). The code follows iOS rules (`playsInline`, muted autoplay, `webkitEnterFullscreen`, `svh` units, the Low Power Mode glyph is hidden). Please check on a real iPhone with the preview deployment, especially the hero showreel and fullscreen.
-
-## 6. Where things live
-
-| Need to… | File |
-| --- | --- |
-| Change any text, number or media | `src/content/site.config.ts` |
-| Connect the form backend | `src/lib/inquiry/transport.ts` |
-| Change validation rules | `src/lib/inquiry/validate.ts` (shared by the browser and the server) |
-| Adjust colours, type, hero grid | `src/app/globals.css` |
-| SEO metadata / indexing | `src/app/layout.tsx`, `src/app/robots.ts`, `src/lib/site-url.ts` |
-| Video player behaviour | `src/components/media/vertical-player.tsx` |
-| Showreel behaviour | `src/components/media/showreel.tsx` |
+## 4. Verified here
+- `npm run lint`, `npm run typecheck`, `npm run build`: clean.
+- Headless Chrome at **393×852 (iPhone 15, touch)** and **1440×900**, with stand-in clips (removed before commit). Tested:
+  - **Hero:** autoplay, chip jumps, swipe, sound, progress ring, pause while the film viewer is open.
+  - **Film viewer:** opens with sound (not muted), swipe up to next, arrow keys, details, Esc.
+  - **Gallery:** only one preview plays, filters work.
+  - **Receipts:** flip to screenshot and open full size.
+  - **Forms and controls:** service → form preselect, mode tabs, form validation and the not-configured fallback, menu.
+  - **Accessibility:** reduced motion, no horizontal overflow.
+- `npm run media:check` was tested against deliberately broken files. It caught H.264 High 10, HEVC tagged `hev1`, a Git LFS pointer and a letter-case mismatch, and confirmed 206 range responses over HTTP.
+- **Not tested:** real iOS Safari / installed web app (no device or WebKit available in my environment).

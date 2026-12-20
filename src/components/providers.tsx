@@ -5,14 +5,17 @@ import type { ReactNode } from "react";
 import { EvidenceProvider, type EvidenceShot } from "@/components/evidence/evidence-context";
 import { InquiryIntentProvider } from "@/components/inquiry-context";
 import { PlaybackProvider } from "@/components/media/playback";
+import { TheaterProvider, type TheaterFilm } from "@/components/theater/theater";
 
 export function Providers({
   shots,
   evidenceNote,
+  films,
   children,
 }: {
   shots: EvidenceShot[];
   evidenceNote: string;
+  films: TheaterFilm[];
   children: ReactNode;
 }) {
   return (
@@ -20,7 +23,7 @@ export function Providers({
       <PlaybackProvider>
         <InquiryIntentProvider>
           <EvidenceProvider shots={shots} note={evidenceNote}>
-            {children}
+            <TheaterProvider films={films}>{children}</TheaterProvider>
           </EvidenceProvider>
         </InquiryIntentProvider>
       </PlaybackProvider>

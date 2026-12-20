@@ -3,7 +3,7 @@
  * You shouldn't need to edit this file to update the site's content.
  */
 
-export type CategoryId = "tech" | "tutorials" | "pets" | "lifestyle" | "food" | "concepts";
+export type CategoryId = "tech" | "pets" | "home" | "style" | "food" | "concepts";
 
 export interface Category {
   id: CategoryId;
@@ -12,18 +12,19 @@ export interface Category {
 
 /**
  * A video file and its publishing switches.
- *
  * Nothing is shown publicly unless `approved` is true. Until then the site
- * renders a clearly labelled placeholder in its place.
+ * shows designed fallback art (the project's colour and title) instead.
  */
 export interface VideoAsset {
-  /** Web-ready MP4 in /public/media/videos, e.g. "/media/videos/gamesir-g7-pro.mp4". */
+  /** Web-ready MP4 (H.264 + AAC), e.g. "/media/videos/gamesir-g7-pro.mp4". */
   src?: string;
-  /** Optional short, silent loop for the hero showreel, e.g. "/media/videos/previews/gamesir.mp4". */
+  /** Optional short, silent loop for the hero and gallery previews. */
   previewSrc?: string;
-  /** Poster frame in /public/media/thumbnails, e.g. "/media/thumbnails/gamesir-g7-pro.jpg". */
+  /** Poster frame (JPG/WebP), e.g. "/media/thumbnails/gamesir-g7-pro.jpg". */
   poster?: string;
-  /** Optional WebVTT captions file, e.g. "/media/videos/gamesir-g7-pro.vtt". */
+  /** Optional extra encodings, tried in order before `src` (e.g. HEVC with type 'video/mp4; codecs="hvc1"'). */
+  sources?: { src: string; type: string }[];
+  /** Optional WebVTT captions file. */
   captions?: string;
   /** Set to true only once you've approved this video for the public site. */
   approved: boolean;
@@ -36,13 +37,15 @@ export interface VideoAsset {
 }
 
 export interface Project {
-  /** URL-safe id, used for links like /#work-gamesir-g7-pro-vs-supernova. */
+  /** URL-safe id. */
   id: string;
   title: string;
+  /** One punchy line shown over the video. */
+  tagline: string;
   category: CategoryId;
   /** Extra categories this project should appear under when filtering. */
   alsoIn?: CategoryId[];
-  /** Featured projects get the large layout at the top of Selected work. */
+  /** Featured projects appear in Now Showing. */
   featured?: boolean;
   /** Hide a project without deleting it. */
   hidden?: boolean;
@@ -52,7 +55,7 @@ export interface Project {
   approach: string;
   /** Optional short status, e.g. "Unreleased concept". */
   status?: string;
-  /** Fallback colour for the ambient light around the video (hex). */
+  /** Fallback light colour when the video can't be sampled (hex). */
   tone: string;
   video: VideoAsset;
   /** Shows a link to the case study section. */
@@ -69,6 +72,8 @@ export interface Figure {
 
 export interface HistoricalResult {
   id: string;
+  /** Short heading for the achievement, e.g. "Views". */
+  kicker: string;
   primary: Figure;
   supporting?: Figure[];
   /** Where the number comes from. Shown under the figure. */
@@ -101,6 +106,8 @@ export interface Service {
   description: string;
   /** Which collaboration type the contact form preselects for this service. */
   inquiryType: InquiryTypeId;
+  /** A project whose video proves this service. */
+  exampleProjectId?: string;
 }
 
 export interface ServiceGroup {
@@ -116,6 +123,7 @@ export interface CaseStudyStep {
 
 export interface CaseStudy {
   projectId: string;
+  kicker: string;
   title: string;
   lede: string;
   resultsLabel: string;
@@ -134,6 +142,19 @@ export interface ImageAsset {
   approved: boolean;
 }
 
+export type ModeIcon = "creator" | "musician" | "gamer" | "demonstrator";
+
+export interface PersonalityMode {
+  id: ModeIcon;
+  label: string;
+  /** The big line. */
+  line: string;
+  /** One or two sentences on why it matters to a brand. */
+  detail: string;
+  /** A project whose video shows this side. */
+  exampleProjectId?: string;
+}
+
 export interface SiteConfig {
   creator: {
     name: string;
@@ -147,7 +168,7 @@ export interface SiteConfig {
     };
   };
   contact: {
-    /** Business email. Leave empty until you have one; the site shows a placeholder. */
+    /** Business email. Leave empty until you have one; the site then hides email links. */
     email: string;
   };
   seo: {
@@ -155,15 +176,19 @@ export interface SiteConfig {
     description: string;
   };
   hero: {
-    intro: string;
-    /** Project ids, in order, to play in the hero showreel. */
+    headline: string;
+    /** The headline split into the lines it's set on, so it never wraps awkwardly. */
+    headlineLines: string[];
+    /** Big statement right under the hero. */
+    statement: string;
+    /** Project ids, in order, to play in the hero reel. */
     showreel: string[];
   };
   results: {
     title: string;
     standfirst: string;
-    nowHeading: string;
-    pastHeading: string;
+    currentLabel: string;
+    historicalLabel: string;
     items: HistoricalResult[];
     galleryNote: string;
   };
@@ -182,8 +207,9 @@ export interface SiteConfig {
   };
   about: {
     title: string;
+    standfirst: string;
+    modes: PersonalityMode[];
     portrait: ImageAsset;
-    paragraphs: string[];
     facts: { term: string; detail: string }[];
   };
   contactSection: {

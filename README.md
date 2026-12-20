@@ -2,9 +2,9 @@
 
 Portfolio and media kit for Luciano ([@hbk_lux](https://www.tiktok.com/@hbk_lux)), built to win TikTok Shop collaborations, gifted samples, paid UGC and brand partnerships.
 
-Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Motion. No paid services, no database, deploys to Vercel as is.
+Next.js 16 (App Router), TypeScript, Tailwind CSS 4, Motion. No paid services, no database, deploys to Vercel as is.
 
-> **Status:** frontend complete. All media slots show labelled placeholders until real, approved files are added. Not deployed. Search engines are blocked until launch is approved.
+> **Branch `redesign`:** the cinematic redesign. Media slots show designed fallback art until real, approved files are added. Not deployed. Search engines are blocked until launch is approved. See [HANDOFF.md](HANDOFF.md) for the iPhone video diagnosis and how to merge the deployed media config.
 
 ---
 
@@ -21,69 +21,72 @@ npm run dev          # http://localhost:3000
 | `npm run build` | Production build (run before every push) |
 | `npm run start` | Serve the production build locally |
 | `npm run check` | ESLint + TypeScript |
-| `npm run media` | Turn videos in `media/originals/` into web-ready files (needs [ffmpeg](https://ffmpeg.org)) |
+| `npm run media` | Turn videos in `media/originals/` into web-ready MP4s, silent previews and posters (needs [ffmpeg](https://ffmpeg.org)) |
+| `npm run media:check` | Check every referenced media file for iPhone problems (codec, 10-bit, HEVC tag, fast start, Git LFS pointers, letter case). Add `-- --url https://your-deployment` to test HTTP range support on the live files |
 
 Requires Node 20.11 or newer.
 
 ---
 
+## What's on the page
+
+1. **Hero:** full-screen showreel on phones (swipe sideways between clips, category chips, a control rail with sound, a play/pause progress ring and full screen). On desktop: a 3D stack of clips, with the background lit live by the footage. Headline words rise in on first paint. No loading screen.
+2. **Statement:** who Luke is, in his own voice.
+3. **The receipts:** documented numbers count up and "unlock" like achievements. Each card flips to show its analytics screenshot, which opens full size.
+4. **Now showing:** the six featured videos in varied editorial layouts. Only the video most in view plays a silent preview. Tapping one opens the film viewer.
+5. **Film viewer:** full screen, with sound, swipe or arrow keys between films, "How I made it" details, seek, mute, volume (desktop), full screen, and a built-in-player fallback.
+6. **Case study:** the Sour Slaps comment → reply → demo → entertainment loop, drawn as you scroll.
+7. **Pick your format:** services. Tap one to see the clip that proves it, then "Ask about this" preselects the form. On desktop the proof clip follows the cursor.
+8. **Four sides of Luke:** Creator / Musician / Gamer / Product demonstrator tabs (swipeable), each with a line, a reason and a clip, plus a spec sheet.
+9. **Contact:** chip-based inquiry form with an honest fallback until a backend is connected.
+10. **Footer:** the wordmark stretches to full width as you arrive.
+
+---
+
 ## Editing content
 
-**Everything a visitor reads comes from one file: [`src/content/site.config.ts`](src/content/site.config.ts).** Edit it, save and the site updates. Components never need changing for content.
-
-It holds:
-
-- creator details, follower count, contact email
-- the hero intro and which clips play in the showreel
-- historical metrics and the analytics screenshots that back them
-- projects (title, category, roles, creative approach, video files)
-- the Sour Slaps case study, services, About copy, form options
-
-Types and field docs live in [`src/content/types.ts`](src/content/types.ts).
+**Everything a visitor reads comes from one file: [`src/content/site.config.ts`](src/content/site.config.ts).** Types and field notes are in [`src/content/types.ts`](src/content/types.ts).
 
 ### Publishing guards
 
-Nothing private reaches the page by accident:
-
-- A video, poster or portrait renders only when its entry has `approved: true`.
-- An analytics screenshot renders only with `redacted: true` **and** `approved: true`.
-- Anything else shows a clearly labelled placeholder that says what's missing.
-- `audioCleared: false` keeps a video muted, with a note that audio is withheld. Neuro Mints uses this until its music rights are confirmed. Also publish an audio-stripped file (`npm run media -- file.mov --strip-audio`), because a muted player can still be downloaded.
-- `hidden: true` removes a project without deleting it. TONOR TC310 is hidden until footage exists.
+- A video, poster or portrait appears only when its entry has `approved: true`. Analytics screenshots also need `redacted: true`.
+- Until then the site shows designed fallback art (the project's colour and title), never a broken or black box.
+- `audioCleared: false` keeps a video muted (Neuro Mints). Also publish an audio-stripped file (`npm run media -- file.mov --strip-audio`).
+- `hidden: true` removes a project without deleting it. Based Bodyworks, Neuro Mints, Sour Slaps (case study only) and TONOR are hidden until they have video.
 
 ### Adding a video
 
 1. Put the original export in `media/originals/` (git-ignored, never served).
-2. Run `npm run media`. For each file it writes:
-   - `public/media/videos/<id>.mp4`: H.264/AAC, max 720×1280, fast start
-   - `public/media/videos/previews/<id>.mp4`: silent 5-second loop for the showreel
-   - `public/media/thumbnails/<id>.jpg`: poster frame
-
-   It then prints the `video: { ... }` line to paste into the config.
-3. Paste it into the matching project, check it on the site, then keep `approved: true`.
-
-Use `--id <project-id>` to name outputs after a project (e.g. `--id gamesir-g7-pro-vs-supernova`).
-
-### Adding an analytics screenshot
-
-1. Keep the original in `media/analytics-raw/` (git-ignored).
-2. Redact it: usernames you don't want shown, emails, order IDs, payout and bank details, other people's names and photos.
-3. Save the redacted copy to `public/media/analytics/<id>.webp` (or .png/.jpg).
-4. In `analytics`, set `src`, `width`, `height`, `redacted: true`, `approved: true`.
+2. Run `npm run media -- media/originals/file.mov --id <project-id>`. It writes `public/media/videos/<id>.mp4` (H.264 High, 8-bit 4:2:0, AAC, fast start, max 720×1280), `public/media/videos/previews/<id>.mp4` (5 s silent loop for the hero and gallery) and `public/media/thumbnails/<id>.jpg`, then prints the `video: { ... }` line to paste.
+3. Run `npm run media:check`. Fix anything red.
+4. Watch it on the site, then keep `approved: true`.
 
 ### Media folders
 
 ```
-media/                       private, git-ignored contents
-  originals/                 full-quality video exports
-  analytics-raw/             unredacted screenshots
-public/media/                served by the site
-  videos/                    web MP4s
-  videos/previews/           silent showreel loops
-  thumbnails/                poster frames
-  analytics/                 redacted screenshots only
-  about/                     portrait
+media/originals/        private: full-quality exports (git-ignored)
+media/analytics-raw/    private: unredacted screenshots (git-ignored)
+public/media/videos/    web MP4s
+public/media/videos/previews/  silent 5 s loops
+public/media/thumbnails/       posters
+public/media/analytics/        redacted screenshots only
+public/media/about/            portrait
 ```
+
+Use lowercase, hyphenated file names. Vercel is case-sensitive.
+
+---
+
+## Video reliability (iPhone)
+
+Every player is built on [`useVideo`](src/components/video/use-video.ts) and [`VideoSurface`](src/components/video/video-surface.tsx):
+
+- **Poster first.** Designed art, then the poster (a plain `<img>`, no image optimiser in the path), then the `<video>`, which only becomes visible once real frames are playing. If anything fails, the poster stays.
+- `playsinline` and `webkit-playsinline` are set, autoplay is muted, `defaultMuted` is set, and the iOS Low Power Mode play glyph is hidden in favour of the site's own tap-to-play button.
+- **Every `play()` promise is handled.** If sound is refused, playback retries muted. If autoplay is refused, the UI shows "blocked" with a play button. Errors are classified (network, decode, unsupported) with a readable message.
+- **Watchdogs.** A start timeout (12 s) and a frozen-frame check (clock not moving for 7.5 s) turn silent hangs into a visible state with **Try again**, **Use the built-in player** (native controls) and **Open the video file**.
+- **One audible video at a time.** The film viewer uses one persistent `<video>` inside a `<dialog>`, so play happens inside the tap (iPhone requires this for sound), and the hero and previews pause while it's open.
+- **On-device diagnostics.** Open any page with **`?debug=media`** (on the iPhone itself). An overlay lists every video's ready/network state and error code, the device's codec support, a **Test file** HTTP range check and a **Try play** test, plus **Copy report**.
 
 ---
 
@@ -91,168 +94,50 @@ public/media/                served by the site
 
 ```
 src/
-  app/
-    layout.tsx               fonts, metadata, first-visit intro, film grain
-    page.tsx                 composes the sections and resolves media from config
-    globals.css              design tokens, hero grid, loader, scrubber styles
-    api/inquiry/route.ts     POST endpoint for the contact form
-    opengraph-image.tsx      social share image (generated at build)
-    robots.ts, sitemap.ts    indexing (blocked until NEXT_PUBLIC_ALLOW_INDEXING=true)
-  content/
-    site.config.ts           ALL content
-    types.ts                 content types
+  app/                      layout, page, globals.css, /api/inquiry, OG image, robots, sitemap
+  content/                  site.config.ts (all content), types.ts
   components/
-    sections/                hero, results, work, case-study, services, about, contact, footer
-    media/
-      vertical-player.tsx    9:16 player: custom controls, hover preview, fullscreen, captions
-      showreel.tsx           hero reel: dissolves between clips, optional sound
-      playback.tsx           only one video plays at a time; remembers sound choice
-      use-ambient-light.ts   samples the playing video's colour for the glow around it
-      environment.ts         reduced motion, Data Saver, fullscreen support
-      placeholder-frame.tsx  labelled placeholder
-    evidence/                analytics screenshot viewer (native <dialog>) and gallery
-    counter.tsx              count-up figures (server-rendered final value, no layout shift)
-  lib/
-    inquiry/                 form contract: types, validation, transport, email fallback
-    media.ts                 publishing guards
-    format.ts, site-url.ts
-  fonts/                     self-hosted Archivo + Newsreader (OFL)
-scripts/optimize-media.mjs   ffmpeg pipeline
+    hero/hero-stage.tsx     reel: A/B video slots, swipe, chips, rail, deck, parallax
+    theater/theater.tsx     film viewer + provider (open(id, originRect))
+    video/                  useVideo, VideoSurface, FootageLight, MediaDebug, registry
+    receipts/               achievement cards with flip-to-screenshot
+    work/now-showing.tsx    editorial gallery, preview coordination, filters
+    case-study/             scroll-drawn loop
+    services/               formats with proof clips
+    about/four-sides.tsx    personality modes + spec sheet
+    contact/contact.tsx     chip form, honest fallback
+    nav/, footer/, statement.tsx, counter.tsx, motion/ (Magnetic, RevealTitle, Letterbox)
+    evidence/               full-size screenshot viewer
+    media/                  playback coordination, environment hooks
+  lib/                      inquiry contract + validation + transport, media guards, formatting
+scripts/                    optimize-media.mjs (ffmpeg), check-media.mjs (diagnostics)
 ```
 
 ### Design system
 
-The page is a dark set and **the only colour comes from the videos**. Each player, and the hero, samples the playing footage a couple of times a second and lights its surroundings with that colour, the way a screen lights a dark room. When nothing plays, each project's `tone` colour is used.
+Deep black (`#070708`), warm ivory type (`#f4ede1`), and electric orange-red (`#ff4a1c`) used only for what's live or tappable: the record dot, progress rings, primary actions and active states. Every other colour comes from the footage. `FootageLight` paints the playing video into an 18×32 canvas that CSS stretches into soft, moving light.
 
-| Token | Hex | Use |
-| --- | --- | --- |
-| Duvetyne | `#0c0b0a` | page |
-| Flag | `#161412` | empty frames, inputs |
-| Grip | `#2b2824` | hairlines |
-| Smoke | `#827b71` | tertiary text |
-| Scrim | `#a39c91` | secondary text |
-| Bounce | `#f1eadf` | primary text, primary buttons |
-
-- **Archivo** (variable, width axis): condensed for headlines and figures, normal width for interface text.
-- **Newsreader** (variable, optical sizes): reading voice for longer copy and notes.
-- Square corners, hairline rules, no cards or shadows. The hero splits its sentence around the showreel: "I turn products | reel | into content worth watching."
-
-### Performance and compatibility
-
-- Gallery videos use `preload="none"` with lazy posters, so nothing downloads until someone plays or hovers.
-- The showreel uses the short silent previews and preloads the next clip only 4 s before it's needed. It pauses off-screen, and it waits for a tap when Data Saver or reduced motion is on, or when the browser blocks autoplay (e.g. iPhone Low Power Mode).
-- iPhone: `playsInline`, muted autoplay, native fullscreen through `webkitEnterFullscreen`, and the Low Power Mode play glyph hidden in favour of the site's own button.
-- No white flash: the background is dark before CSS loads. Fonts are self-hosted with metric-matched fallbacks.
-- Reduced motion: no intro, no count-up, no layout animation, showreel waits for a tap.
-- Accessibility: skip link, labelled controls, visible focus, keyboard-operable everything, a native `<dialog>` with focus return, form errors tied to fields.
+- **Archivo** (variable width): condensed for headlines, extra-wide for the receipt numbers, and the footer wordmark animates across the width axis.
+- **Newsreader** (variable optical size): italic voice lines and reading text.
+- Glass only on controls that float over footage. Motion answers touch and scroll. The only autoplaying motion is footage and one-time reveals. Reduced motion turns off autoplay, counters, parallax and reveals.
 
 ---
 
 ## Contact form integration
 
-The form **never shows a fake success**. Today no backend is configured, so `POST /api/inquiry` answers `503 not_configured`. The form then tells the visitor nothing was sent and offers **Send by email** (prefilled, once an email is in the config), **Copy inquiry** and **Message on TikTok**.
+Unchanged from `main`. `POST /api/inquiry` validates input and hands it to a transport. With no backend configured it answers `503 not_configured`, and the form offers **Send by email** (once an email is configured), **Copy inquiry** and **DM on TikTok**. It never fakes success.
 
-### Contract
-
-`POST /api/inquiry` with JSON:
-
-```ts
-{
-  brandName: string;          // required, ≤120
-  contactName: string;        // required, ≤120
-  email: string;              // required, valid address
-  productUrl: string;         // required; "https://" added if missing
-  collaborationType: "affiliate" | "paid-ugc" | "gifted" | "creative" | "other";
-  budget: string;             // optional; "" or one of site.inquiry.budgets
-  description: string;        // required, 20–3000 chars
-  website?: string;           // honeypot, must be empty
-}
-```
-
-Responses:
-
-| Status | Body | Meaning |
-| --- | --- | --- |
-| 200 | `{ ok: true, id? }` | Backend accepted it |
-| 400 | `{ ok: false, code: "invalid", fieldErrors }` | Validation failed |
-| 413 | `{ ok: false, code: "invalid" }` | Body over 16 KB |
-| 502 | `{ ok: false, code: "upstream_error" }` | Backend failed |
-| 503 | `{ ok: false, code: "not_configured" }` | No backend yet |
-
-The form also understands `code: "rate_limited"` if a rate limiter is added.
-
-### Connecting a backend
-
-**Option A, webhook (no code changes):** set `INQUIRY_WEBHOOK_URL` (and optionally `INQUIRY_WEBHOOK_SECRET`). Each valid inquiry is POSTed as:
-
-```json
-{
-  "type": "collaboration_inquiry",
-  "version": 1,
-  "receivedAt": "2026-12-20T03:00:00.000Z",
-  "referer": "https://…",
-  "inquiry": { "brandName": "…", "contactName": "…", "email": "…", "productUrl": "…", "collaborationType": "paid-ugc", "budget": "", "description": "…" }
-}
-```
-
-With `Authorization: Bearer <INQUIRY_WEBHOOK_SECRET>` when the secret is set. Any 2xx counts as delivered. That works with a Supabase Edge Function, Make/Zapier, a serverless function that sends email, and so on.
-
-**Option B, custom transport:** implement `InquiryTransport` from [`src/lib/inquiry/types.ts`](src/lib/inquiry/types.ts) and return it from `getInquiryTransport()` in [`src/lib/inquiry/transport.ts`](src/lib/inquiry/transport.ts). Resolve `{ ok: true }` only once the inquiry is stored or delivered.
-
-A table that fits the payload, if Supabase is chosen:
-
-```sql
-create table inquiries (
-  id uuid primary key default gen_random_uuid(),
-  received_at timestamptz not null default now(),
-  brand_name text not null,
-  contact_name text not null,
-  email text not null,
-  product_url text not null,
-  collaboration_type text not null,
-  budget text,
-  description text not null,
-  referer text
-);
--- Enable RLS and allow inserts only from the server (service role), never from the browser.
-```
-
----
+Connect a backend with `INQUIRY_WEBHOOK_URL` (+ optional `INQUIRY_WEBHOOK_SECRET`), or implement `InquiryTransport` in [`src/lib/inquiry/transport.ts`](src/lib/inquiry/transport.ts). The payload contract is in [`src/lib/inquiry/types.ts`](src/lib/inquiry/types.ts). Responses: `200 {ok:true}`, `400 invalid` + `fieldErrors`, `413`, `502 upstream_error`, `503 not_configured`; the form also understands `429 rate_limited`.
 
 ## Environment variables
 
-See [`.env.example`](.env.example). None are needed to run locally.
-
 | Variable | Scope | Purpose |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | public | Canonical URL, sitemap, social image URLs |
+| `NEXT_PUBLIC_SITE_URL` | public | Canonical URL, sitemap, social image |
 | `NEXT_PUBLIC_ALLOW_INDEXING` | public | `true` lets search engines in. Keep `false` until launch approval |
 | `INQUIRY_WEBHOOK_URL` | server | Where inquiries are sent |
-| `INQUIRY_WEBHOOK_SECRET` | server | Optional bearer token for the webhook |
-
----
-
-## Remaining integration work
-
-Handled by the infrastructure developer (see [HANDOFF.md](HANDOFF.md)):
-
-- [ ] Inquiry backend (webhook or transport) and a notification to Luciano
-- [ ] Rate limiting on `/api/inquiry` (e.g. Vercel Firewall rule or Upstash), spam protection beyond the honeypot if needed
-- [ ] Vercel project, environment variables, domain, security headers/CSP
-- [ ] A short privacy note near the form once it's known where inquiries are stored
-- [ ] Preview deployment for Luciano's approval **before** any public launch
-
-Content Luciano needs to supply:
-
-- [ ] Videos for each project, then `approved: true`
-- [ ] Redacted analytics screenshots (four slots)
-- [ ] Business email (`contact.email`)
-- [ ] TikTok Shop reporting period dates (optional, `period`)
-- [ ] Portrait for About (optional)
-- [ ] Confirm or edit the drafted project descriptions and About copy
-- [ ] Neuro Mints: confirm music rights or keep audio withheld
-- [ ] TONOR TC310 footage (then `hidden: false`)
+| `INQUIRY_WEBHOOK_SECRET` | server | Optional bearer token |
 
 ## Licences
 
-Code: all rights reserved by the site owner. Fonts: Archivo and Newsreader under the SIL Open Font License (see `src/fonts/` and `src/app/_og/`).
+Code: all rights reserved by the site owner. Fonts: Archivo and Newsreader under the SIL Open Font License (`src/fonts/`, `src/app/_og/`).
